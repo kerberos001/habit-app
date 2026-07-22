@@ -57,24 +57,6 @@ async updateResident(
   });
 }
 
-// Actualizar asignación estructural
-async updateUnitResident(
-  id: string, 
-  data: { unit_id?: string; resident_id?: string; is_active?: boolean }
-) {
-  return this.db.unitResident.update({
-    where: { id },
-    data: {
-      unit_id: data.unit_id,
-      resident_id: data.resident_id,
-      is_active: data.is_active,
-    },
-    include: {
-      unit: true,
-      resident: true,
-    },
-  });
-}
   
 async getAllResidents(filters: { search?: string; type?: string; status?: string }) {
     const { search, type, status } = filters;
@@ -162,6 +144,87 @@ async getAllResidents(filters: { search?: string; type?: string; status?: string
       return tx.resident.delete({
         where: { id },
       });
+    });
+  }
+
+  // 1. CREAR ASIGNACIÓN
+  async createUnitResident(data: { unit_id: string; resident_id: string; is_active?: boolean; start_date?: string }) {
+    return this.db.unitResident.create({
+      data: {
+        unit_id: data.unit_id,
+        resident_id: data.resident_id,
+        is_active: data.is_active ?? true,
+        start_date: data.start_date ? new Date(data.start_date) : new Date(),
+      },
+      include: {
+        unit: true,
+        resident: true,
+      },
+    });
+  }
+
+  // 2. CONSULTAR ASIGNACIONES
+  async getAllUnitResidents(filters: { unit_id?: string; resident_id?: string; is_active?: string }) {
+    const whereClause: any = {};
+
+    if (filters.unit_id) whereClause.unit_id = filters.unit_id;
+    if (filters.resident_id) whereClause.resident_id = filters.resident_id;
+    if (filters.is_active !== undefined) {
+      whereClause.is_active = filters.is_active === 'true';
+    }
+
+    return this.db.unitResident.findMany({
+      where: whereClause,
+      include: {
+        unit: {
+          select: {
+            id: true,
+            block: true,
+            house_number: true,
+            area_coefficient: true,
+            is_habitated: true,
+          },
+        },
+        resident: {
+          select: {
+            id: true,
+            first_name: true,
+            last_name: true,
+            document_id: true,
+            phone: true,
+            resident_type: true,
+          },
+        },
+      },
+      orderBy: {
+        start_date: 'desc',
+      },
+    });
+  }
+
+  // 3. ACTUALIZAR ASIGNACIÓN
+  async updateUnitResident(id: string, data: { unit_id?: string; resident_id?: string; is_active?: boolean; end_date?: string }) {
+    const updateData: any = {};
+
+    if (data.unit_id) updateData.unit_id = data.unit_id;
+    if (data.resident_id) updateData.resident_id = data.resident_id;
+    if (data.is_active !== undefined) updateData.is_active = data.is_active;
+    if (data.end_date) updateData.end_date = new Date(data.end_date);
+
+    return this.db.unitResident.update({
+      where: { id },
+      data: updateData,
+      include: {
+        unit: true,
+        resident: true,
+      },
+    });
+  }
+
+  // 4. ELIMINAR ASIGNACIÓN
+  async deleteUnitResident(id: string) {
+    return this.db.unitResident.delete({
+      where: { id },
     });
   }
 

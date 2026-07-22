@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ResidentsView } from './ResidentsView';
 import { ResidentialUnitsView } from './ResidentialUnitsView';
 import { useI18nStore } from '../../store/i18nStore';
+import { UnitAssignmentsView } from './UnitAssignmentsView';
 
 export const PropertiesModule = () => {
   const t = useI18nStore((state) => state.t);
@@ -49,11 +50,7 @@ export const PropertiesModule = () => {
       {/* Renderizado Condicional según la Pestaña Activa */}
       {activeTab === 'residents' && <ResidentsView />}
       {activeTab === 'units' && <ResidentialUnitsView />}
-      {activeTab === 'assignments' && (
-        <div className="p-8 bg-[#18222f] border border-slate-800/60 rounded-xl text-center text-xs text-gray-500">
-          Módulo de Asignaciones de Unidades en desarrollo...
-        </div>
-      )}
+      {activeTab === 'assignments' && <UnitAssignmentsView />}
     </div>
   );
 };

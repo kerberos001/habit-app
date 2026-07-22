@@ -37,15 +37,6 @@ export class ResidentsController {
     }
   }
 
-  @MessagePattern({ cmd: 'update_unit_resident' })
-  async handleUpdateUnitResident(@Payload() payload: { id: string; data: any }) {
-    try {
-      const assignment = await this.residentsService.updateUnitResident(payload.id, payload.data);
-      return { success: true, data: assignment };
-    } catch (error: any) {
-      return { success: false, message: error.message };
-    }
-  }
 
 @MessagePattern({ cmd: 'get_all_residents' })
   async handleGetAllResidents(
@@ -63,6 +54,46 @@ export class ResidentsController {
   async handleDeleteResident(@Payload() payload: { id: string }) {
     try {
       const result = await this.residentsService.deleteResident(payload.id);
+      return { success: true, data: result };
+    } catch (error: any) {
+      return { success: false, message: error.message };
+    }
+  }
+
+  @MessagePattern({ cmd: 'create_unit_resident' })
+  async handleCreateUnitResident(@Payload() data: any) {
+    try {
+      const result = await this.residentsService.createUnitResident(data);
+      return { success: true, data: result };
+    } catch (error: any) {
+      return { success: false, message: error.message };
+    }
+  }
+
+  @MessagePattern({ cmd: 'get_all_unit_residents' })
+  async handleGetAllUnitResidents(@Payload() payload: any) {
+    try {
+      const result = await this.residentsService.getAllUnitResidents(payload);
+      return { success: true, data: result };
+    } catch (error: any) {
+      return { success: false, message: error.message };
+    }
+  }
+
+  @MessagePattern({ cmd: 'update_unit_resident' })
+  async handleUpdateUnitResident(@Payload() payload: { id: string; data: any }) {
+    try {
+      const result = await this.residentsService.updateUnitResident(payload.id, payload.data);
+      return { success: true, data: result };
+    } catch (error: any) {
+      return { success: false, message: error.message };
+    }
+  }
+
+  @MessagePattern({ cmd: 'delete_unit_resident' })
+  async handleDeleteUnitResident(@Payload() payload: { id: string }) {
+    try {
+      const result = await this.residentsService.deleteUnitResident(payload.id);
       return { success: true, data: result };
     } catch (error: any) {
       return { success: false, message: error.message };
