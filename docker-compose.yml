@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  # Base de Datos Centralizada (con esquemas separados internamente)
+  postgres:
+    image: postgres:16-alpine
+    container_name: habit-postgres
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: Password01
+      POSTGRES_DB: habit_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - habit-network
+
+  # Cache y Lista Negra de Tokens
+  redis:
+    image: redis:7-alpine
+    container_name: habit-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - habit-network
+
+  # Broker de Mensajes para comunicación asíncrona
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: habit-rabbitmq
+    ports:
+      - "5672:5672"   # Puerto de comunicación de datos (AMQP)
+      - "15672:15672" # Puerto de la interfaz gráfica de administración
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - habit-network
+
+# Volúmenes para que los datos no se borren al apagar los contenedores
+volumes:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
+
+# Red virtual para que los microservicios se comuniquen entre sí
+networks:
+  habit-network:
+    driver: bridge

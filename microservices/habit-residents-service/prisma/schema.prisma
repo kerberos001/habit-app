@@ -1,0 +1,50 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["residents"]
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model ResidentialUnit {
+  id               String          @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  block            String          // Cambiado de 'tower' a 'block' (Manzana/Calle)
+  house_number     String          // Cambiado de 'unit_number' a 'house_number'
+  area_coefficient Decimal         @db.Decimal(5, 4)
+  is_habitated     Boolean         @default(false)
+  unit_residents   UnitResident[]
+
+  @@unique([block, house_number])
+  @@map("residential_units")
+  @@schema("residents")
+}
+
+model Resident {
+  id            String          @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id       String?         @db.Uuid
+  first_name    String
+  last_name     String
+  document_id   String          @unique
+  phone         String?
+  resident_type String
+  units         UnitResident[]
+
+  @@map("residents")
+  @@schema("residents")
+}
+
+model UnitResident {
+  id          String           @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  unit_id     String           @db.Uuid
+  resident_id String           @db.Uuid
+  is_active   Boolean          @default(true)
+  start_date  DateTime         @default(now()) @db.Date
+  end_date    DateTime?        @db.Date
+  unit        ResidentialUnit  @relation(fields: [unit_id], references: [id], onDelete: Restrict)
+  resident    Resident         @relation(fields: [resident_id], references: [id], onDelete: Restrict)
+
+  @@map("unit_residents")
+  @@schema("residents")
+}

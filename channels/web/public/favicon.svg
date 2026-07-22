@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- Casa de fondo (Púrpura) -->
+  <path d="M2 22V11.5L8.5 6l6.5 5.5V22H2z" fill="#a855f7" />
+  <!-- Casa de frente (Cian) para dar efecto de comunidad/conjunto -->
+  <path d="M10 22V9.5L16.5 4l6.5 5.5V22H10z" fill="#22d3ee" opacity="0.9" />
+  <!-- Detalles de puertas estilizadas -->
+  <path d="M6 22v-4h3v4H6z" fill="#1e1b4b" opacity="0.3" />
+  <path d="M15 22v-5h4v5h-4z" fill="#1e1b4b" opacity="0.3" />
+</svg>

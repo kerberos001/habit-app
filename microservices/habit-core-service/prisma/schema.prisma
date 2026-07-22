@@ -1,0 +1,31 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["core"] // Define el esquema lógico de este microservicio
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model ParametricConfig {
+  id           String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  config_key   String   @unique
+  config_value Decimal  @db.Decimal(12, 2)
+  description  String?
+  updated_at   DateTime @default(now()) @updatedAt
+
+  @@map("parametric_configs")
+  @@schema("core")
+}
+
+model I18nDictionary {
+  id          String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  key_path    String
+  locale      String
+  translation String
+
+  @@unique([key_path, locale])
+  @@map("i18n_dictionary")
+  @@schema("core")
+}
