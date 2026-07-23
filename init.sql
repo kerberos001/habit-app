@@ -121,3 +121,24 @@ CREATE TABLE residents.unit_residents (
 CREATE INDEX idx_houses_lookup ON residents.residential_units(block, house_number);
 CREATE INDEX idx_residents_document ON residents.residents(document_id);
 CREATE INDEX idx_unit_residents_active ON residents.unit_residents(unit_id, resident_id) WHERE is_active = TRUE;
+
+-- 1. Crear el esquema exclusivo para Auditoría
+CREATE SCHEMA IF NOT EXISTS audit;
+
+-- 2. Crear la tabla change_logs
+CREATE TABLE audit.change_logs (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    entity_name VARCHAR(100) NOT NULL,    -- Ej: 'residential_units', 'residents'
+    entity_id VARCHAR(100) NOT NULL,      -- ID del registro afectado
+    action VARCHAR(20) NOT NULL,          -- 'CREATE', 'UPDATE', 'DELETE'
+    old_values JSONB,                     -- Datos previos a la modificación
+    new_values JSONB,                     -- Datos nuevos registrados
+    user_id VARCHAR(100),                 -- ID del usuario que ejecutó la acción
+    ip_address VARCHAR(50),               -- IP desde donde se realizó la petición
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 3. Índices para acelerar búsquedas en reportes de auditoría
+CREATE INDEX idx_audit_entity ON audit.change_logs(entity_name, entity_id);
+CREATE INDEX idx_audit_user ON audit.change_logs(user_id);
+CREATE INDEX idx_audit_created_at ON audit.change_logs(created_at);

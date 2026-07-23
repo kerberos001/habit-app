@@ -63,6 +63,7 @@ export class ResidentsController {
   @MessagePattern({ cmd: 'create_unit_resident' })
   async handleCreateUnitResident(@Payload() data: any) {
     try {
+      console.log('create_unit_resident')
       const result = await this.residentsService.createUnitResident(data);
       return { success: true, data: result };
     } catch (error: any) {
@@ -83,6 +84,7 @@ export class ResidentsController {
   @MessagePattern({ cmd: 'update_unit_resident' })
   async handleUpdateUnitResident(@Payload() payload: { id: string; data: any }) {
     try {
+      console.log('update_unit_resident')
       const result = await this.residentsService.updateUnitResident(payload.id, payload.data);
       return { success: true, data: result };
     } catch (error: any) {

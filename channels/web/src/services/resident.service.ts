@@ -57,4 +57,30 @@ export const residentService = {
     await axiosClient.delete(`/residents/${id}`);
   },
 
+  // PATCH /residents/:id  <-- NUEVO MÉTODO
+  updateResident: async (id: string, data: Partial<Resident>): Promise<Resident> => {
+    // Mapeamos los datos al formato snake_case esperado por el backend
+    const payload = {
+      first_name: data.firstName,
+      last_name: data.lastName,
+      document_id: data.documentId,
+      phone: data.phone,
+      // Convertir el tipo de residente al valor en inglés si el backend lo requiere así, o dejarlo directo
+      resident_type: data.residentType === 'Arrendatario' ? 'TENANT' : 'OWNER', 
+    };
+
+    const response = await axiosClient.patch(`/residents/${id}`, payload);
+    
+    // Devolvemos el residente actualizado formateado
+    const r = response.data;
+    return {
+      id: r.id || id,
+      firstName: r.first_name || data.firstName || '',
+      lastName: r.last_name || data.lastName || '',
+      documentId: r.document_id || data.documentId || '',
+      phone: r.phone || data.phone || '',
+      residentType: (r.resident_type === 'TENANT' || data.residentType === 'Arrendatario') ? 'Arrendatario' : 'Propietario',
+    };
+  },
+
 };

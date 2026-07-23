@@ -1,0 +1,257 @@
+// ==========================================
+// 1. MICROSERVICIO: AUTH & USERS
+// ==========================================
+Table auth.users {
+  id uuid [pk, default: `gen_random_uuid()`]
+  email varchar(255) [unique, not null]
+  password_hash varchar(255) [not null]
+  role_id uuid [not null]
+  is_active boolean [default: true]
+  created_at timestamp [default: `now()`]
+}
+
+Table auth.roles {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name varchar(50) [unique, not null] // Admin, Contador, Copropietario, Inquilino
+  description varchar(255)
+}
+
+Table auth.permissions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  screen_key varchar(100) [not null] // Ej: "finances.payments", "core.config"
+  access_level varchar(20) [not null] // VISUAL, READ, WRITE, ADMIN
+}
+
+Table auth.role_permissions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  role_id uuid [not null]
+  permission_id uuid [not null]
+}
+
+// ==========================================
+// 2. MICROSERVICIO: CORE & PARAMETRIC
+// ==========================================
+Table core.parametric_configs {
+  id uuid [pk, default: `gen_random_uuid()`]
+  config_key varchar(100) [unique, not null] // ALICUOTA_BASE, MULTA_INASISTENCIA, TARIFA_SALON
+  config_value numeric(12,2) [not null]
+  description text
+  updated_at timestamp [default: `now()`]
+}
+
+Table core.i18n_dictionary {
+  id uuid [pk, default: `gen_random_uuid()`]
+  key_path varchar(150) [not null] // Ej: "msg.conj.ing"
+  locale varchar(10) [not null] // Ej: "es", "en"
+  translation text [not null]
+  Indexes {
+    (key_path, locale) [unique]
+  }
+}
+
+// ==========================================
+// 3. MICROSERVICIO: RESIDENTS & UNITS
+// ==========================================
+Table residents.residential_units {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tower varchar(50) [not null]
+  unit_number varchar(50) [not null]
+  area_coefficient numeric(5,4) [not null] // Porcentaje de copropiedad
+  is_habitated boolean [default: false]
+}
+
+Table residents.residents {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [note: "Distributed FK to auth.users"]
+  first_name varchar(100) [not null]
+  last_name varchar(100) [not null]
+  document_id varchar(50) [unique, not null]
+  phone varchar(30)
+  resident_type varchar(20) [not null] // OWNER, TENANT
+}
+
+Table residents.unit_residents {
+  id uuid [pk, default: `gen_random_uuid()`]
+  unit_id uuid [not null]
+  resident_id uuid [not null]
+  is_active boolean [default: true]
+  start_date date [not null]
+  end_date date
+}
+
+// ==========================================
+// 4. MICROSERVICIO: FINANCE
+// ==========================================
+Table finance.charges {
+  id uuid [pk, default: `gen_random_uuid()`]
+  unit_id uuid [not null, note: "Distributed FK to residents.residential_units"]
+  charge_type varchar(30) [not null] // ALICUOTA, EXTRAORDINARIO, RESERVA, MULTA
+  amount numeric(12,2) [not null]
+  balance numeric(12,2) [not null]
+  status varchar(20) [not null] // PENDING, PAID, PARTIAL, OVERDUE
+  due_date date [not null]
+  description text [not null]
+  created_at timestamp [default: `now()`]
+}
+
+Table finance.payments {
+  id uuid [pk, default: `gen_random_uuid()`]
+  charge_id uuid [not null]
+  amount_paid numeric(12,2) [not null]
+  payment_date timestamp [not null]
+  status varchar(20) [not null] // PENDING_APPROVAL, APPROVED, REJECTED
+  verified_by_user_id uuid [note: "Distributed FK to auth.users"]
+  created_at timestamp [default: `now()`]
+}
+
+Table finance.payment_tickets {
+  id uuid [pk, default: `gen_random_uuid()`]
+  payment_id uuid [unique, not null]
+  serial_number varchar(100) [unique, not null] // Formato consecutivo inmutable
+  immutable_snapshot jsonb [not null] // Estado completo del pago y cargo al momento de aprobar
+  created_at timestamp [default: `now()`]
+}
+
+Table finance.amenity_reservations {
+  id uuid [pk, default: `gen_random_uuid()`]
+  unit_id uuid [not null, note: "Distributed FK to residents.residential_units"]
+  amenity_id varchar(50) [not null] // SALON_SOCIAL, GIMNASIO, BBQ
+  reservation_date date [not null]
+  charge_id uuid [unique, note: "Distributed FK to finance.charges"]
+  status varchar(20) [not null] // REQUESTED, CONFIRMED, CANCELLED
+}
+
+Table finance.assembly_meetings {
+  id uuid [pk, default: `gen_random_uuid()`]
+  title varchar(150) [not null]
+  meeting_date timestamp [not null]
+  status varchar(20) [not null] // SCHEDULED, COMPLETED, CANCELLED
+}
+
+Table finance.assembly_attendance {
+  id uuid [pk, default: `gen_random_uuid()`]
+  meeting_id uuid [not null]
+  unit_id uuid [not null, note: "Distributed FK to residents.residential_units"]
+  attended boolean [default: false]
+  fine_charge_id uuid [unique, note: "Distributed FK to finance.charges si aplica multa"]
+}
+
+Table finance.justifications {
+  id uuid [pk, default: `gen_random_uuid()`]
+  attendance_id uuid [unique, not null]
+  status varchar(20) [not null] // PENDING, APPROVED, REJECTED
+  description text [not null]
+  days_late integer [not null]
+  resolved_at timestamp
+}
+
+// ==========================================
+// 5. MICROSERVICIO: AUDIT & FILES
+// ==========================================
+Table audit.attachments {
+  id uuid [pk, default: `gen_random_uuid()`]
+  associated_service varchar(50) [not null] // Ej: "finance-service"
+  entity_type varchar(50) [not null] // Ej: "payments", "justifications"
+  entity_id uuid [not null] // ID del registro en el microservicio destino
+  file_path_s3 varchar(512) [not null]
+  file_type varchar(100) [not null]
+  uploaded_by uuid [note: "Distributed FK to auth.users"]
+  uploaded_at timestamp [default: `now()`]
+}
+
+Table audit.change_logs {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [note: "Distributed FK to auth.users"]
+  operation varchar(10) [not null] // INSERT, UPDATE, DELETE
+  service_name varchar(50) [not null]
+  table_name varchar(50) [not null]
+  record_id uuid [not null]
+  old_value jsonb
+  new_value jsonb
+  client_ip varchar(45)
+  timestamp timestamp [default: `now()`]
+}
+
+// ==========================================
+// RELACIONES DENTRO DE BASES DE DATOS LÓGICAS
+// ==========================================
+Ref: auth.users.role_id > auth.roles.id
+Ref: auth.role_permissions.role_id > auth.roles.id
+Ref: auth.role_permissions.permission_id > auth.permissions.id
+
+Ref: residents.unit_residents.unit_id > residents.residential_units.id
+Ref: residents.unit_residents.resident_id > residents.residents.id
+
+Ref: finance.payments.charge_id > finance.charges.id
+Ref: finance.payment_tickets.payment_id - finance.payments.id
+Ref: finance.assembly_attendance.meeting_id > finance.assembly_meetings.id
+Ref: finance.justifications.attendance_id - finance.assembly_attendance.id
+
+
+
+
+ARQUITECTURA DE RED Y FLUJO DE COMUNICACIÓN
+[ Frontend: React.js + Zustand Store ]
+                 │
+                 │ HTTPS (TLS 1.3)
+                 ▼
+     [ API Gateway (NestJS) ] ◄───► [ Redis: Lista Negra / Sesiones ]
+                 │
+                 ├─► (gRPC / Internal REST) ─► [ Auth Service ] ───► [ DB Auth ]
+                 ├─► (gRPC / Internal REST) ─► [ Core Service ] ───► [ DB Core ]
+                 ├─► (gRPC / Internal REST) ─► [ Residents Service ] ──► [ DB Residents ]
+                 └─► (gRPC / Internal REST) ─► [ Finance Service ] ─┬─► [ DB Finance ]
+                                                                   │
+                                           (Eventos RabbitMQ) ─────┘
+                                                   │
+                                                   ▼
+                                         [ Audit & Files Service ] ──► [ DB Audit ]
+
+
+
+Flujo de Ejecución Técnica
+Autenticación e i18n Inicial: El usuario abre la aplicación. React consulta al API Gateway las etiquetas de idioma (core.i18n_dictionary). El API Gateway redirige al Core Service, obtiene el JSON y React lo almacena en el Zustand i18n Store. Al iniciar sesión, el Auth Service genera un JWT firmado. El Gateway valida este token contra la lista negra de Redis. Si es válido, extrae los roles/permisos del payload y los inyecta en las cabeceras de la petición hacia los microservicios internos. El frontend guarda la sesión cifrada en el Zustand Auth Store (sincronizado con un almacenamiento web seguro contra XSS).
+
+Control de Acceso Dinámico: Cada petición HTTPS incluye la ruta que el usuario intenta operar. El API Gateway intercepta la solicitud, inspecciona los permisos del JWT y verifica si el nivel de acceso exigido por la pantalla (screen_key) coincide con los privilegios asignados en la matriz auth.role_permissions. Si no tiene permiso WRITE para esa acción, el Gateway frena la petición con un error 403 sin sobrecargar los microservicios internos.
+
+Comunicación Inter-servicio: Cuando se ejecuta una acción como "Aprobar Pago", el Finance Service procesa la transacción localmente de forma síncrona. Una vez confirmada, emite un evento asíncrono vía RabbitMQ/Kafka hacia el Audit & Files Service para indexar los metadatos de los archivos cargados en S3 y registrar el cambio en audit.change_logs.
+
+4. ESTRATEGIA DE HITOS DE DESARROLLO (ROADMAP DE ENTREGABLES DEMOSTRABLES)
+Hito 1: Núcleo de Plataforma, Seguridad e Internacionalización
+Alcance: Despliegue del API Gateway, Microservicio de Autenticación (Auth) y Microservicio Paramétrico (Core). Configuración del Frontend React inicial con Zustand.
+
+Entidades involucradas: users, roles, permissions, role_permissions, i18n_dictionary.
+
+Demo Funcional: Login de usuario con persistencia en Zustand. Cambio de idioma dinámico renderizado desde la base de datos PostgreSQL. Intento de acceso a rutas protegidas por RBAC con bloqueo directo desde el API Gateway.
+
+Hito 2: Gestión Estructural de Copropiedades y Residentes
+Alcance: Microservicio de Residentes y Unidades. CRUD completo de la infraestructura del conjunto y asignación de habitantes.
+
+Entidades involucradas: residential_units, residents, unit_residents, parametric_configs.
+
+Demo Funcional: Interfaz en React donde el Administrador crea torres/apartamentos, parametriza el valor de la alícuota base o coeficientes de área, y vincula propietarios o inquilinos vigentes a cada unidad con validación de datos en tiempo real.
+
+Hito 3: Motor Financiero - Generación de Cobros y Reservas
+Alcance: Motor de facturación en el Microservicio de Finanzas. Automatización de cargos recurrentes y reservas de áreas comunes.
+
+Entidades involucradas: charges, amenity_reservations.
+
+Demo Funcional: Ejecución de un proceso por lotes (Batch/Cron) que genera automáticamente los cobros de alícuotas del mes para todas las unidades basados en su coeficiente. Creación manual de una cuenta de cobro extraordinaria y reserva de un área común (ej. Salón Social) con generación automática de su cobro asociado consultando las tarifas en parametric_configs.
+
+Hito 4: Pasarela de Pagos, Adjuntos e Inmutabilidad Transaccional
+Alcance: Flujo de carga de pagos, validación por contabilidad, integración del repositorio de archivos e inmutabilidad de soportes.
+
+Entidades involucradas: payments, payment_tickets, attachments.
+
+Demo Funcional: Un residente sube un comprobante de pago (archivo PDF/Imagen) desde React. El contador visualiza el pago pendiente y el adjunto (consumido desde el servicio de archivos), presiona "Aprobar". Se demuestra en la base de datos que la transacción PostgreSQL actualizó el balance del cargo a cero, insertó el registro de pago y generó el payment_ticket con el snapshot JSONB inalterable. Se fuerza un error simulado a mitad de proceso para verificar el ROLLBACK completo.
+
+Hito 5: Control de Asambleas, Sanciones y Auditoría Global
+Alcance: Módulo de asambleas de copropietarios, flujos de justificación de inasistencias y activación de triggers de auditoría transversal.
+
+Entidades involucradas: assembly_meetings, assembly_attendance, justifications, change_logs.
+
+Demo Funcional: Cierre de una asamblea virtual/presencial desde el sistema. El sistema identifica los ausentes y genera multas automáticas vinculadas a Finanzas. Un residente afectado sube una justificación médica (con adjunto) dentro del periodo de días configurado. Simultáneamente, se abre el panel del Súper Administrador para auditar las tablas y comprobar que cada cambio de estado, inserción o borrado en cualquier microservicio generó su respectiva traza histórica detallada en audit.change_logs.
+
+
+
+

@@ -1,9 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
+import { ClientProxy } from '@nestjs/microservices';
 
 @Injectable()
 export class ResidentsService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    @Inject('AUDIT_SERVICE_CLIENT') private readonly auditClient: ClientProxy, // <--- Inyectar cliente RabbitMQ
+  ) {}
 
   async createResident(data: {
     first_name: string;
@@ -45,7 +49,9 @@ async updateResident(
   id: string, 
   data: { first_name?: string; last_name?: string; document_id?: string; phone?: string; resident_type?: string }
 ) {
-  return this.db.resident.update({
+  const oldData = await this.db.resident.findUnique({ where: { id } });
+
+  const newData = this.db.resident.update({
     where: { id },
     data: {
       first_name: data.first_name,
@@ -55,6 +61,20 @@ async updateResident(
       resident_type: data.resident_type,
     },
   });
+    console.log('insert de log')
+  // 3. Emitimos el evento de auditoría de forma asíncrona (Fire-and-forget)
+    this.auditClient.emit('record_audit_log', {
+      entity_name: 'residents',
+      entity_id: id,
+      action: 'UPDATE',
+      old_values: oldData,
+      new_values: newData,
+      user_id: 'system', 
+      ip_address: null, 
+    });
+
+    return newData;
+
 }
 
   
@@ -135,15 +155,43 @@ async getAllResidents(filters: { search?: string; type?: string; status?: string
 
   async deleteResident(id: string) {
     return this.db.$transaction(async (tx) => {
+
+      const oldUnitData = await this.db.unitResident.findUnique({ where: { id } });
+
+      this.auditClient.emit('record_audit_log', {
+        entity_name: 'resident',
+        entity_id: id,
+        action: 'DELETE',
+        old_values: oldUnitData,
+        new_values: '',
+        user_id: 'system', 
+        ip_address: null, 
+      });
+
       // 1. Elimina primero el historial de asignaciones a casas para evitar el fallo de FK Restrict
       await tx.unitResident.deleteMany({
         where: { resident_id: id },
       });
 
+      const oldData = await this.db.resident.findUnique({ where: { id } });
+
       // 2. Elimina el registro del residente
-      return tx.resident.delete({
+      const delTx = tx.resident.delete({
         where: { id },
       });
+
+      this.auditClient.emit('record_audit_log', {
+        entity_name: 'resident',
+        entity_id: id,
+        action: 'DELETE',
+        old_values: oldData,
+        new_values: '',
+        user_id: 'system', 
+        ip_address: null, 
+      });
+
+      return delTx;
+
     });
   }
 
